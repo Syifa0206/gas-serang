@@ -256,6 +256,24 @@ function createSkyTexture(topHex, bottomHex) {
   return new THREE.CanvasTexture(c);
 }
 
+const UMKM_BANNERS = [
+  { title: 'JAYA ABADI', sub: 'Asbes Gelombang & Bahan Bangunan', bg: '#0f766e' },
+  { title: 'KOPI CIRUAS', sub: 'Racikan Sore — Serang', bg: '#7c2d12' },
+  { title: 'WARUNG TEGAL SERANG', sub: 'Makan Siang Cepat & Hemat', bg: '#b91c1c' },
+  { title: 'BENGKEL CIKANDE', sub: 'Servis CVT & Ban Tubeless', bg: '#1d4ed8' }
+];
+
+function attachUmkmRearBanner(group, busLength, index = 0) {
+  const item = UMKM_BANNERS[index % UMKM_BANNERS.length];
+  const tex = createBannerTexture(item.title, item.sub, item.bg);
+  const panel = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.9, 0.5),
+    new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide })
+  );
+  panel.position.set(0, 1.55, busLength / 2 + 0.08);
+  group.add(panel);
+}
+
 // =========================================================================
 // 4. STATE & UI MENU
 // =========================================================================
@@ -332,7 +350,7 @@ const skyColor = 0xcbd5e1;
 scene.background = new THREE.Color(skyColor);
 scene.fog = new THREE.FogExp2(skyColor, 0.0032);
 
-const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 240);
+const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 280);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -374,19 +392,91 @@ let worldGroup = new THREE.Group();
 scene.add(worldGroup);
 
 // =========================================================================
-// 6. GLTFLOADER (OPSIONAL: MODEL .GLB ASLI)
+// 6. GLTFLOADER + SANITIZER (ANTI DINDING RAKSASA)
 // =========================================================================
 const gltfLoader = (typeof THREE.GLTFLoader === 'function') ? new THREE.GLTFLoader() : null;
 const loadedTemplates = { playerBike: null, car: null, bus: null, npcBike: null };
 
+const GLB_SPECS = {
+  playerBike: { targetLength: 1.95, maxHeight: 2.1, maxWidth: 1.2 },
+  npcBike:    { targetLength: 1.90, maxHeight: 2.0, maxWidth: 1.1 },
+  car:        { targetLength: 4.10, maxHeight: 2.3, maxWidth: 2.2 },
+  bus:        { targetLength: 7.60, maxHeight: 3.8, maxWidth: 2.75 }
+};
+
+function sanitizeGLBModel(rawScene, spec) {
+  if (!rawScene || !spec) return null;
+  const model = rawScene.clone(true);
+  const root = new THREE.Group();
+
+  const box = new THREE.Box3().setFromObject(model);
+  const size = new THREE.Vector3();
+  box.getSize(size);
+
+  const longest = Math.max(size.x || 0, size.y || 0, size.z || 0);
+  if (!Number.isFinite(longest) || longest <= 0.0001) return null;
+
+  model.scale.multiplyScalar(spec.targetLength / longest);
+
+  box.setFromObject(model);
+  box.getSize(size);
+  if (size.y > spec.maxHeight || size.x > spec.maxWidth) {
+    const clampFactor = Math.min(
+      spec.maxHeight / (size.y || spec.maxHeight),
+      spec.maxWidth / (size.x || spec.maxWidth)
+    );
+    model.scale.multiplyScalar(clampFactor);
+    box.setFromObject(model);
+    box.getSize(size);
+  }
+
+  if (size.z > spec.targetLength * 2.2 || size.x > spec.maxWidth * 1.8) {
+    return null;
+  }
+
+  const center = new THREE.Vector3();
+  box.getCenter(center);
+  model.position.x -= center.x;
+  model.position.z -= center.z;
+  model.position.y -= box.min.y;
+
+  model.traverse(child => {
+    if (child.isMesh) {
+      child.castShadow = true;
+      child.receiveShadow = true;
+      child.frustumCulled = false;
+      if (child.material) {
+        const mats = Array.isArray(child.material) ? child.material : [child.material];
+        mats.forEach(m => {
+          if (m && m.color && m.color.getHex() === 0x000000) {
+            m.color.setHex(0x888888);
+          }
+          if (m) m.needsUpdate = true;
+        });
+      }
+    }
+  });
+
+  root.add(model);
+  return root;
+}
+
 function tryLoadGLBAssets() {
-  if (!ASSET_CONFIG.USE_GLB_MODELS || !gltfLoader) return;
+  if (!ASSET_CONFIG || !ASSET_CONFIG.USE_GLB_MODELS || !gltfLoader) return;
   Object.keys(ASSET_CONFIG.MODELS).forEach(key => {
     const url = ASSET_CONFIG.MODELS[key];
+    const spec = GLB_SPECS[key];
+    if (!url || !spec) return;
     gltfLoader.load(
       url,
       gltf => {
-        loadedTemplates[key] = gltf.scene;
+        const clean = sanitizeGLBModel(gltf.scene, spec);
+        if (!clean) {
+          console.warn('[GLB Rejected] Dimensi tidak wajar, pakai fallback:', url);
+          loadedTemplates[key] = null;
+          return;
+        }
+        loadedTemplates[key] = clean;
         if (key === 'playerBike') applyPlayerGLB();
       },
       undefined,
@@ -442,7 +532,7 @@ scene.add(player);
 function applyPlayerGLB() {
   if (!loadedTemplates.playerBike) return;
   bikeVisual.clear();
-  bikeVisual.add(loadedTemplates.playerBike.clone());
+  bikeVisual.add(loadedTemplates.playerBike.clone(true));
 }
 tryLoadGLBAssets();
 
@@ -454,17 +544,27 @@ function addContactShadow(group, w, l) {
   sh.rotation.x = -Math.PI / 2; sh.position.y = 0.03; group.add(sh);
 }
 
-function createTrafficVehicle(isBus, isBike, color) {
+function createTrafficVehicle(isBus, isBike, color, index = 0) {
   const g = new THREE.Group();
   let w = 1.82, l = 4.0;
+
   if (isBus && loadedTemplates.bus) {
-    w = 2.25; l = 7.6; g.add(loadedTemplates.bus.clone()); addContactShadow(g, w, l); return { mesh: g, w, l, brakeLightMat: null };
+    w = 2.25; l = 7.5;
+    g.add(loadedTemplates.bus.clone(true));
+    attachUmkmRearBanner(g, l, index);
+    addContactShadow(g, w, l);
+    return { mesh: g, w, l, brakeLightMat: null };
   }
   if (isBike && loadedTemplates.npcBike) {
-    w = 0.72; l = 1.9; g.add(loadedTemplates.npcBike.clone()); addContactShadow(g, w, l); return { mesh: g, w, l, brakeLightMat: null };
+    w = 0.72; l = 1.9;
+    g.add(loadedTemplates.npcBike.clone(true));
+    addContactShadow(g, w, l);
+    return { mesh: g, w, l, brakeLightMat: null };
   }
   if (!isBus && !isBike && loadedTemplates.car) {
-    g.add(loadedTemplates.car.clone()); addContactShadow(g, w, l); return { mesh: g, w, l, brakeLightMat: null };
+    g.add(loadedTemplates.car.clone(true));
+    addContactShadow(g, w, l);
+    return { mesh: g, w, l, brakeLightMat: null };
   }
 
   const bodyMat = new THREE.MeshStandardMaterial({ color, roughness: 0.3, metalness: 0.35 });
@@ -483,6 +583,7 @@ function createTrafficVehicle(isBus, isBike, color) {
     const roof = new THREE.Mesh(new THREE.BoxGeometry(w - 0.12, 0.32, l - 0.25), new THREE.MeshStandardMaterial({ color: 0xf8fafc })); roof.position.y = 2.66; g.add(roof);
     const win = new THREE.Mesh(new THREE.BoxGeometry(w + 0.04, 0.74, l - 0.5), glassMat); win.position.y = 1.95; g.add(win);
     const tl = new THREE.Mesh(new THREE.BoxGeometry(w - 0.4, 0.16, 0.08), brakeLightMat); tl.position.set(0, 0.85, l / 2 + 0.03); g.add(tl);
+    attachUmkmRearBanner(g, l, index);
     [[-1, -2.2], [1, -2.2], [-1, 2.2], [1, 2.2]].forEach(([sx, lz]) => {
       const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.28, 12), wMat);
       wh.rotation.z = Math.PI / 2; wh.position.set(sx * (w / 2 - 0.05), 0.42, lz); g.add(wh);
@@ -708,8 +809,9 @@ function buildWorld(route) {
   scene.add(worldGroup);
   traffic = []; items = []; redLights = []; particles = [];
 
-  scene.background = createSkyTexture(route.skyTop, route.skyBottom);
-  scene.fog = new THREE.Fog(route.fogColor, 65, 220);
+  const fogHex = route.fogColor || skyColor;
+  scene.background = new THREE.Color(fogHex);
+  scene.fog = new THREE.Fog(fogHex, 65, 250);
   bikeBodyMat.color.setHex(selectedMotor.color);
 
   const totalLen = route.length + 180;
@@ -745,7 +847,6 @@ function buildWorld(route) {
   worldGroup.add(createArchBanner(-26, route.startBanner, route.startSub, '#b91c1c'));
   worldGroup.add(createArchBanner(-route.length, route.finishBanner, 'GASs SERANG — SELAMAT SAMPAI', '#0f766e'));
 
-  // Plang hijau penunjuk arah khas Kabupaten Serang
   worldGroup.add(createRoadSign(['↑  CIRUAS / CIKANDE', '←  KOTA SERANG'], -5.8, -120));
   if (route.length > 360) {
     worldGroup.add(createRoadSign(['↑  KRAGILAN / MODERN', '→  PONTANG'], 5.8, -320));
@@ -780,7 +881,6 @@ function buildWorld(route) {
     pole.position.set(-7.1, 3.6, z - 6); worldGroup.add(pole);
   }
 
-  // Lampu merah 3 warna + garis stop & zebra cross
   route.redLightPositions.forEach((pos, idx) => {
     const z = -pos;
     const gate = new THREE.Group();
@@ -850,7 +950,7 @@ function buildWorld(route) {
     const isBus = Math.random() < 0.16;
     const isBike = !isBus && Math.random() < 0.28;
     const color = isBus ? 0xf97316 : carColors[Math.floor(Math.random() * carColors.length)];
-    const veh = createTrafficVehicle(isBus, isBike, color);
+    const veh = createTrafficVehicle(isBus, isBike, color, i);
     veh.mesh.position.set(lane, 0, z); worldGroup.add(veh.mesh);
     const baseSpeed = isBus ? 4 + Math.random() * 3 : 6 + Math.random() * 6;
     traffic.push({
@@ -971,7 +1071,6 @@ function animate() {
       if (sidewalkWarnTimer > 0.65) { showToast('Turun dari Trotoar!', '#fbbf24'); vibrate(40); sidewalkWarnTimer = 0; }
     }
 
-    // Siklus lampu merah 3 warna (Hijau 5s -> Kuning 2s -> Merah 5s)
     const nowSec = performance.now() / 1000;
     redLights.forEach(rl => {
       const t = (nowSec + rl.cycleOffset) % 12;
@@ -1005,7 +1104,6 @@ function animate() {
       }
     });
 
-    // Traffic AI berhenti di lampu merah/kuning + lampu rem menyala
     traffic.forEach(car => {
       let shouldBrake = false;
       for (const rl of redLights) {
