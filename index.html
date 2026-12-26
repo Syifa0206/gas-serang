@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>GASs Serang — Terobos Macet Kab. Serang</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-container"></div>
+  <div id="crash-flash"></div>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="hud-top">
+      <div class="hud-left">
+        <div class="hud-timer" id="hud-timer">00:00,0</div>
+        <div class="hud-score-line"><span id="hud-score">12.000</span> poin</div>
+      </div>
+
+      <div class="hud-center">
+        <div class="route-badge" id="hud-route-badge">JL. RAYA SERANG - KAB. SERANG</div>
+        <div class="cp-track">
+          <div class="cp-fill" id="progress-bar"></div>
+          <span class="cp-dot active" style="left:0%"></span>
+          <span class="cp-dot" id="cp-1" style="left:33%"></span>
+          <span class="cp-dot" id="cp-2" style="left:66%"></span>
+          <span class="cp-dot" id="cp-3" style="left:100%"></span>
+        </div>
+        <div class="cp-labels">
+          <span id="cp-start">Ciruas</span>
+          <span id="cp-end">Cikande</span>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <button class="circle-btn" id="btn-mute" title="Suara">🔊</button>
+        <button class="circle-btn" id="btn-pause" title="Jeda">⏸</button>
+        <button class="circle-btn" id="btn-cam" title="Ganti Kamera (V)">📷</button>
+        <button class="circle-btn" id="btn-quit" title="Menu">✕</button>
+      </div>
+    </div>
+
+    <div class="hud-mid">
+      <div id="event-toast"></div>
+    </div>
+
+    <div class="hud-bottom">
+      <div class="dpad">
+        <button class="dpad-btn up" id="btn-gas" aria-label="Gas">▲</button>
+        <div class="dpad-mid">
+          <button class="dpad-btn" id="btn-left" aria-label="Kiri">◀</button>
+          <span class="dpad-core"></span>
+          <button class="dpad-btn" id="btn-right" aria-label="Kanan">▶</button>
+        </div>
+        <button class="dpad-btn down" id="btn-brake-d" aria-label="Rem">▼</button>
+      </div>
+
+      <div class="speed-box">
+        <div class="speed-num" id="hud-speed">0</div>
+        <div class="speed-unit">km/j</div>
+      </div>
+
+      <div class="action-buttons">
+        <button class="round-action" id="btn-brake">REM</button>
+        <button class="round-action horn" id="btn-horn">KLAKSON</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Menu Utama -->
+  <div class="overlay" id="menu-screen">
+    <div class="card">
+      <div class="brand-row">
+        <div class="title">GASs Serang</div>
+        <span class="lb-mode-badge" id="lb-mode-badge">LOKAL</span>
+      </div>
+      <div class="subtitle">Game motor 3D Kabupaten Serang — Frontend Three.js & Backend Supabase</div>
+
+      <div class="section-label">Nama Pemain</div>
+      <input type="text" id="player-name" value="Pengendara" maxlength="16" />
+
+      <div class="section-label">Pilih Rute</div>
+      <select id="route-select"></select>
+
+      <div class="section-label">Pilih Sepeda Motor (10 Pilihan)</div>
+      <div class="motor-grid" id="motor-grid"></div>
+
+      <button class="btn-primary" id="btn-start">GASs MULAI</button>
+      <button class="btn-secondary" id="btn-show-lb">Lihat Leaderboard</button>
+
+      <div id="lb-panel" style="display:none; margin-top:12px;">
+        <div class="section-label" id="lb-title">Leaderboard</div>
+        <div class="lb-list" id="lb-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Layar Pause -->
+  <div class="overlay" id="pause-screen" style="display:none;">
+    <div class="card" style="text-align:center;">
+      <div class="title" style="font-size:28px;">JEDA</div>
+      <div class="subtitle">Permainan sedang dijeda sementara</div>
+      <button class="btn-primary" id="btn-resume">LANJUT MAIN</button>
+      <button class="btn-secondary" id="btn-pause-menu">Kembali ke Menu</button>
+    </div>
+  </div>
+
+  <!-- Layar Hasil -->
+  <div class="overlay" id="result-screen" style="display:none;">
+    <div class="card">
+      <div class="title" id="res-title">FINISH!</div>
+      <div class="subtitle" id="res-route">Kab. Serang</div>
+      <div class="score-box">
+        <div class="label">Skor Akhir</div>
+        <div class="score-val" id="res-score" style="font-size:36px;">0</div>
+        <div class="sync-status" id="res-sync"></div>
+      </div>
+      <div class="stat-grid">
+        <div class="stat-box"><div class="label">Nyelip Rapi</div><div class="num" id="res-nearmiss">0</div></div>
+        <div class="stat-box"><div class="label">Tabrakan</div><div class="num" id="res-crash">0</div></div>
+        <div class="stat-box"><div class="label">Terobos Lampu</div><div class="num" id="res-redlight">0</div></div>
+        <div class="stat-box"><div class="label">Item Langka</div><div class="num" id="res-item">0</div></div>
+      </div>
+      <button class="btn-primary" id="btn-retry">MAIN LAGI</button>
+      <button class="btn-secondary" id="btn-back-menu">Ganti Rute / Motor</button>
+    </div>
+  </div>
+
+  <!-- Three.js r128 + GLTFLoader -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+  <script src="config.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
