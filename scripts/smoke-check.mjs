@@ -32,9 +32,18 @@ try {
   else if (cfg.MOTOR_LIST.some(m => !m.name || !(m.maxSpeed > 0) || !(m.agility > 0))) fail('Motorcycle entries need name, maxSpeed and agility');
   else pass('10 motorcycle configurations valid');
   if (cfg.ASSET_CONFIG?.USE_GLB_MODELS) {
-    for (const [name, asset] of Object.entries(cfg.ASSET_CONFIG.MODELS || {})) {
+    const configuredAssets = Object.entries(cfg.ASSET_CONFIG.MODELS || {}).filter(([, asset]) => Boolean(asset));
+    if (!configuredAssets.length) fail('GLB mode is enabled but no model assets are configured');
+    for (const [name, asset] of configuredAssets) {
+      if (!asset.toLowerCase().endsWith('.glb')) fail('Configured 3D asset must use .glb: ' + name);
       if (!fs.existsSync(path.join(root, asset))) fail('Missing enabled GLB asset ' + name + ': ' + asset);
+      else pass('GLB asset available: ' + name + ' (' + asset + ')');
     }
+    for (const [name, asset] of Object.entries(cfg.ASSET_CONFIG.MODELS || {})) {
+      if (!asset) pass('Procedural fallback retained: ' + name);
+    }
+  } else {
+    pass('GLB loading disabled; procedural models remain active');
   }
   if (cfg.SUPABASE_CONFIG?.ENABLED && (!/^https:\/\//.test(cfg.SUPABASE_CONFIG.URL) || !cfg.SUPABASE_CONFIG.TABLE || !cfg.SUPABASE_CONFIG.ANON_KEY)) fail('Supabase configuration is incomplete');
   else pass('Backend configuration shape valid');
