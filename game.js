@@ -786,13 +786,20 @@ function createArchBanner(z, title, sub, bg = '#b91c1c') {
 // 8. KONTROL INPUT
 // =========================================================================
 const keys = { left: false, right: false, gas: false, brake: false };
+function releaseAllControls() {
+  Object.keys(keys).forEach(key => { keys[key] = false; });
+  document.querySelectorAll('.dpad-btn.active, .round-action.active').forEach(el => el.classList.remove('active'));
+}
 window.addEventListener('keydown', e => {
+  const controlKeys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'];
+  if (gameRunning && controlKeys.includes(e.code)) e.preventDefault();
   if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
   if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
   if (e.code === 'ArrowUp' || e.code === 'KeyW') keys.gas = true;
   if (e.code === 'ArrowDown' || e.code === 'KeyS') keys.brake = true;
-  if (e.code === 'KeyH') { AudioSys.horn(); showToast('TIN! TIN!', '#fde047'); }
-  if (e.code === 'KeyV') toggleCamera();
+  if (!e.repeat && e.code === 'KeyH') { AudioSys.init(); AudioSys.horn(); showToast('TIN! TIN!', '#fde047'); }
+  if (!e.repeat && e.code === 'KeyV') toggleCamera();
+  if (!e.repeat && e.code === 'Escape' && gameRunning && !isPaused) document.getElementById('btn-pause').click();
 });
 window.addEventListener('keyup', e => {
   if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
@@ -800,17 +807,36 @@ window.addEventListener('keyup', e => {
   if (e.code === 'ArrowUp' || e.code === 'KeyW') keys.gas = false;
   if (e.code === 'ArrowDown' || e.code === 'KeyS') keys.brake = false;
 });
+window.addEventListener('blur', releaseAllControls);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    releaseAllControls();
+    if (gameRunning && !isPaused) document.getElementById('btn-pause').click();
+  }
+});
 
 function bindTouch(id, prop) {
   const el = document.getElementById(id);
   if (!el) return;
-  const on = e => { e.preventDefault(); keys[prop] = true; el.classList.add('active'); };
-  const off = e => { e.preventDefault(); keys[prop] = false; el.classList.remove('active'); };
-  el.addEventListener('touchstart', on, { passive: false });
-  el.addEventListener('touchend', off, { passive: false });
-  el.addEventListener('mousedown', on);
-  el.addEventListener('mouseup', off);
-  el.addEventListener('mouseleave', off);
+  const on = e => {
+    if (e.cancelable) e.preventDefault();
+    if (!gameRunning || isPaused) return;
+    keys[prop] = true;
+    el.classList.add('active');
+    if (el.setPointerCapture && e.pointerId !== undefined) {
+      try { el.setPointerCapture(e.pointerId); } catch (_) {}
+    }
+  };
+  const off = e => {
+    if (e && e.cancelable) e.preventDefault();
+    keys[prop] = false;
+    el.classList.remove('active');
+  };
+  el.addEventListener('pointerdown', on);
+  el.addEventListener('pointerup', off);
+  el.addEventListener('pointercancel', off);
+  el.addEventListener('lostpointercapture', off);
+  el.addEventListener('contextmenu', e => e.preventDefault());
 }
 bindTouch('btn-left', 'left');
 bindTouch('btn-right', 'right');
