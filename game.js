@@ -366,13 +366,25 @@ async function renderLeaderboard() {
   const { rows, online } = await Backend.fetchLeaderboard(selectedRoute.id);
   document.getElementById('lb-title').textContent =
     (online ? '🌐 Global — ' : '📱 Lokal — ') + selectedRoute.shortName;
+  el.replaceChildren();
   if (!rows.length) {
-    el.innerHTML = '<div style="color:#94a3b8;">Belum ada skor tersimpan.</div>';
+    const empty = document.createElement('div');
+    empty.style.color = '#94a3b8';
+    empty.textContent = 'Belum ada skor tersimpan.';
+    el.appendChild(empty);
     return;
   }
-  el.innerHTML = rows.map((item, i) =>
-    `<div class="lb-row"><span>#${i + 1} ${item.player_name}</span><b>${Number(item.score).toLocaleString('id-ID')}</b></div>`
-  ).join('');
+  rows.forEach((item, i) => {
+    const row = document.createElement('div');
+    row.className = 'lb-row';
+    const player = document.createElement('span');
+    player.textContent = `#${i + 1} ${String(item.player_name || 'Pengendara').slice(0, 24)}`;
+    const points = document.createElement('b');
+    const numericScore = Number(item.score);
+    points.textContent = (Number.isFinite(numericScore) ? Math.max(0, Math.round(numericScore)) : 0).toLocaleString('id-ID');
+    row.append(player, points);
+    el.appendChild(row);
+  });
 }
 
 document.getElementById('btn-show-lb').onclick = () => {
