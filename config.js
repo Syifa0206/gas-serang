@@ -15,7 +15,7 @@ const SUPABASE_CONFIG = {
 // 2. ASET 3D (.glb) OPSIONAL
 // Taruh file .glb di folder assets/, lalu ubah USE_GLB_MODELS menjadi true
 const ASSET_CONFIG = {
-  USE_GLB_MODELS: true,
+  USE_GLB_MODELS: false,
   MODELS: {
     playerBike: 'assets/player-motor.glb',
     car: 'assets/car.glb',
