@@ -399,3 +399,14 @@ button:focus-visible, input:focus-visible, select:focus-visible {
     animation-duration: 0.01ms !important;
   }
 }
+
+#quality-select {
+  border-color: rgba(52, 211, 153, 0.35);
+}
+#quality-select option {
+  background: #0f172a;
+  color: #fff;
+}
+@media (max-width: 600px) {
+  #quality-select { min-height: 42px; }
+}
