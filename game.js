@@ -408,6 +408,32 @@ const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerH
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+const qualitySelect = document.getElementById('quality-select');
+const QUALITY_PRESETS = {
+  low: { pixelRatio: 0.85, shadows: false },
+  medium: { pixelRatio: 1.15, shadows: true },
+  high: { pixelRatio: 1.5, shadows: true }
+};
+function applyGraphicsQuality(choice, persist = false) {
+  const isSmallDevice = window.matchMedia('(max-width: 700px)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
+  const selected = choice === 'auto' ? (isSmallDevice ? 'low' : 'medium') : choice;
+  const preset = QUALITY_PRESETS[selected] || QUALITY_PRESETS.medium;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, preset.pixelRatio));
+  renderer.shadowMap.enabled = preset.shadows;
+  sunLight.castShadow = preset.shadows;
+  if (qualitySelect && qualitySelect.value !== choice) qualitySelect.value = choice;
+  if (persist) {
+    try { localStorage.setItem('gass_serang_graphics', choice); } catch (_) {}
+  }
+}
+let savedGraphics = 'auto';
+try { savedGraphics = localStorage.getItem('gass_serang_graphics') || 'auto'; } catch (_) {}
+if (!['auto', 'low', 'medium', 'high'].includes(savedGraphics)) savedGraphics = 'auto';
+if (qualitySelect) {
+  qualitySelect.value = savedGraphics;
+  qualitySelect.addEventListener('change', () => applyGraphicsQuality(qualitySelect.value, true));
+}
+applyGraphicsQuality(savedGraphics);
 renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
