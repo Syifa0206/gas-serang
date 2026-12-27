@@ -366,13 +366,25 @@ async function renderLeaderboard() {
   const { rows, online } = await Backend.fetchLeaderboard(selectedRoute.id);
   document.getElementById('lb-title').textContent =
     (online ? '🌐 Global — ' : '📱 Lokal — ') + selectedRoute.shortName;
+  el.replaceChildren();
   if (!rows.length) {
-    el.innerHTML = '<div style="color:#94a3b8;">Belum ada skor tersimpan.</div>';
+    const empty = document.createElement('div');
+    empty.style.color = '#94a3b8';
+    empty.textContent = 'Belum ada skor tersimpan.';
+    el.appendChild(empty);
     return;
   }
-  el.innerHTML = rows.map((item, i) =>
-    `<div class="lb-row"><span>#${i + 1} ${item.player_name}</span><b>${Number(item.score).toLocaleString('id-ID')}</b></div>`
-  ).join('');
+  rows.forEach((item, i) => {
+    const row = document.createElement('div');
+    row.className = 'lb-row';
+    const player = document.createElement('span');
+    player.textContent = `#${i + 1} ${String(item.player_name || 'Pengendara').slice(0, 24)}`;
+    const points = document.createElement('b');
+    const numericScore = Number(item.score);
+    points.textContent = (Number.isFinite(numericScore) ? Math.max(0, Math.round(numericScore)) : 0).toLocaleString('id-ID');
+    row.append(player, points);
+    el.appendChild(row);
+  });
 }
 
 document.getElementById('btn-show-lb').onclick = () => {
@@ -395,18 +407,19 @@ scene.fog = new THREE.FogExp2(skyColor, 0.0032);
 const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 280);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+
 renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.92;
+renderer.toneMappingExposure = 1.08;
 container.appendChild(renderer.domElement);
 
-const hemiLight = new THREE.HemisphereLight(0xcbd5e1, 0x1e293b, 0.55);
+const hemiLight = new THREE.HemisphereLight(0xe6f4ff, 0x435b35, 0.82);
 scene.add(hemiLight);
 
-const sunLight = new THREE.DirectionalLight(0xffedd5, 1.15);
+const sunLight = new THREE.DirectionalLight(0xfff1d6, 1.65);
 sunLight.position.set(45, 70, 35);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.width = 1024;
@@ -418,6 +431,58 @@ sunLight.shadow.camera.right = 40;
 sunLight.shadow.camera.top = 120;
 sunLight.shadow.camera.bottom = -40;
 scene.add(sunLight);
+
+const qualitySelect = document.getElementById('quality-select');
+const QUALITY_PRESETS = {
+  low: { pixelRatio: 0.85, shadows: false },
+  medium: { pixelRatio: 1.15, shadows: true },
+  high: { pixelRatio: 1.5, shadows: true }
+};
+function applyGraphicsQuality(choice, persist = false) {
+  const isSmallDevice = window.matchMedia('(max-width: 700px)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
+  const selected = choice === 'auto' ? (isSmallDevice ? 'low' : 'medium') : choice;
+  const preset = QUALITY_PRESETS[selected] || QUALITY_PRESETS.medium;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, preset.pixelRatio));
+  renderer.shadowMap.enabled = preset.shadows;
+  sunLight.castShadow = preset.shadows;
+  if (qualitySelect && qualitySelect.value !== choice) qualitySelect.value = choice;
+  if (persist) {
+    try { localStorage.setItem('gass_serang_graphics', choice); } catch (_) {}
+  }
+}
+let savedGraphics = 'auto';
+try { savedGraphics = localStorage.getItem('gass_serang_graphics') || 'auto'; } catch (_) {}
+if (!['auto', 'low', 'medium', 'high'].includes(savedGraphics)) savedGraphics = 'auto';
+if (qualitySelect) {
+  qualitySelect.value = savedGraphics;
+  qualitySelect.addEventListener('change', () => applyGraphicsQuality(qualitySelect.value, true));
+}
+applyGraphicsQuality(savedGraphics);
+let adaptiveFrameCount = 0;
+let adaptiveWindowStart = performance.now();
+let adaptivePixelRatio = Math.min(window.devicePixelRatio || 1, savedGraphics === 'auto' && /Android|iPhone|iPad/i.test(navigator.userAgent) ? 0.85 : 1.15);
+let adaptiveCooldownUntil = 0;
+function updateAdaptiveGraphics(now) {
+  if (savedGraphics !== 'auto') return;
+  if (now < adaptiveCooldownUntil) { adaptiveFrameCount = 0; adaptiveWindowStart = now; return; }
+  adaptiveFrameCount++;
+  const elapsed = now - adaptiveWindowStart;
+  if (elapsed < 5000) return;
+  const fps = adaptiveFrameCount * 1000 / elapsed;
+  const isSmallDevice = window.matchMedia('(max-width: 700px)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
+  const minRatio = isSmallDevice ? 0.65 : 0.8;
+  const maxRatio = Math.min(window.devicePixelRatio || 1, isSmallDevice ? 1.0 : 1.5);
+  let nextRatio = adaptivePixelRatio;
+  if (fps < 42) nextRatio = Math.max(minRatio, adaptivePixelRatio - 0.1);
+  else if (fps > 56) nextRatio = Math.min(maxRatio, adaptivePixelRatio + 0.05);
+  if (Math.abs(nextRatio - adaptivePixelRatio) >= 0.04) {
+    adaptivePixelRatio = nextRatio;
+    renderer.setPixelRatio(adaptivePixelRatio);
+    adaptiveCooldownUntil = now + 3000;
+  }
+  adaptiveFrameCount = 0;
+  adaptiveWindowStart = now;
+}
 
 const contactShadowTex = createContactShadowTexture();
 const asphaltTex = createAsphaltTexture();
@@ -708,12 +773,52 @@ function createRoadSign(lines, x, z) {
 
 function createTree(x, z) {
   const g = new THREE.Group();
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 2.5, 7), new THREE.MeshStandardMaterial({ color: 0x5c4033 }));
-  trunk.position.y = 1.25; g.add(trunk);
-  const leaves = new THREE.Mesh(new THREE.DodecahedronGeometry(1.45), new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.92 }));
-  leaves.position.y = 3.2; leaves.castShadow = true; g.add(leaves);
+  const bark = new THREE.MeshStandardMaterial({ color: 0x62452f, roughness: 1 });
+  const foliage = new THREE.MeshStandardMaterial({ color: 0x285b2d, roughness: 0.96 });
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.23, 3.1, 9), bark);
+  trunk.position.y = 1.55; trunk.castShadow = true; g.add(trunk);
+  [[0,3.2,0,1.35],[-0.72,3.05,0.12,0.95],[0.68,3.45,-0.12,1.05],[0.1,4.0,0.05,0.9]].forEach(([px,py,pz,r]) => {
+    const crown = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), foliage);
+    crown.position.set(px, py, pz); crown.scale.y = 0.82; crown.castShadow = true; g.add(crown);
+  });
   g.position.set(x, 0, z);
   return g;
+}
+
+function createRicePaddy(x, z, width = 15, length = 22) {
+  const g = new THREE.Group();
+  const soil = new THREE.Mesh(new THREE.PlaneGeometry(width, length), new THREE.MeshStandardMaterial({ color: 0x806b3d, roughness: 1 }));
+  soil.rotation.x = -Math.PI / 2; soil.position.y = -0.035; g.add(soil);
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(width - 0.8, length - 0.8), new THREE.MeshStandardMaterial({ color: 0x6f9c83, roughness: 0.22, metalness: 0.12, transparent: true, opacity: 0.72 }));
+  water.rotation.x = -Math.PI / 2; water.position.y = 0.005; g.add(water);
+  const ridgeMat = new THREE.MeshStandardMaterial({ color: 0x638044, roughness: 1 });
+  [-1,1].forEach(side => {
+    const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.55,0.22,length), ridgeMat);
+    ridge.position.set(side * (width/2 - 0.15),0.08,0); g.add(ridge);
+  });
+  const cropMat = new THREE.MeshStandardMaterial({ color: 0x8cae4d, roughness: 1 });
+  for(let i=0;i<22;i++){
+    const crop = new THREE.Mesh(new THREE.ConeGeometry(0.055,0.48,4),cropMat);
+    crop.position.set((Math.random()-0.5)*(width-1.5),0.24,(Math.random()-0.5)*(length-1.5));
+    g.add(crop);
+  }
+  g.position.set(x,0,z); return g;
+}
+
+function createVillageHouse(x, z, seed = 0) {
+  const g = new THREE.Group();
+  const wallColors = [0xd8c8a8,0xc9d0c4,0xe4d9c5,0xb9c4b4];
+  const wallMat = new THREE.MeshStandardMaterial({color:wallColors[seed % wallColors.length],roughness:0.94});
+  const roofMat = new THREE.MeshStandardMaterial({color:seed%2?0x76513b:0x8a5140,roughness:0.9});
+  const walls = new THREE.Mesh(new THREE.BoxGeometry(5.2,2.65,4.5),wallMat);
+  walls.position.y=1.35; walls.castShadow=true; walls.receiveShadow=true; g.add(walls);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(3.9,1.65,4),roofMat);
+  roof.rotation.y=Math.PI/4; roof.position.y=3.45; roof.scale.z=0.82; roof.castShadow=true; g.add(roof);
+  const door = new THREE.Mesh(new THREE.BoxGeometry(0.9,1.8,0.08),new THREE.MeshStandardMaterial({color:0x60452f,roughness:0.8}));
+  door.position.set(0,0.92,2.29); g.add(door);
+  const windowMat = new THREE.MeshStandardMaterial({color:0x34505a,roughness:0.35,metalness:0.15});
+  [-1.55,1.55].forEach(px=>{const win=new THREE.Mesh(new THREE.BoxGeometry(0.85,0.75,0.08),windowMat);win.position.set(px,1.75,2.3);g.add(win);});
+  g.position.set(x,0,z); return g;
 }
 
 function createWarung(x, z) {
@@ -746,13 +851,20 @@ function createArchBanner(z, title, sub, bg = '#b91c1c') {
 // 8. KONTROL INPUT
 // =========================================================================
 const keys = { left: false, right: false, gas: false, brake: false };
+function releaseAllControls() {
+  Object.keys(keys).forEach(key => { keys[key] = false; });
+  document.querySelectorAll('.dpad-btn.active, .round-action.active').forEach(el => el.classList.remove('active'));
+}
 window.addEventListener('keydown', e => {
+  const controlKeys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'];
+  if (gameRunning && controlKeys.includes(e.code)) e.preventDefault();
   if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
   if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
   if (e.code === 'ArrowUp' || e.code === 'KeyW') keys.gas = true;
   if (e.code === 'ArrowDown' || e.code === 'KeyS') keys.brake = true;
-  if (e.code === 'KeyH') { AudioSys.horn(); showToast('TIN! TIN!', '#fde047'); }
-  if (e.code === 'KeyV') toggleCamera();
+  if (!e.repeat && e.code === 'KeyH') { AudioSys.init(); AudioSys.horn(); showToast('TIN! TIN!', '#fde047'); }
+  if (!e.repeat && e.code === 'KeyV') toggleCamera();
+  if (!e.repeat && e.code === 'Escape' && gameRunning && !isPaused) document.getElementById('btn-pause').click();
 });
 window.addEventListener('keyup', e => {
   if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
@@ -760,17 +872,36 @@ window.addEventListener('keyup', e => {
   if (e.code === 'ArrowUp' || e.code === 'KeyW') keys.gas = false;
   if (e.code === 'ArrowDown' || e.code === 'KeyS') keys.brake = false;
 });
+window.addEventListener('blur', releaseAllControls);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    releaseAllControls();
+    if (gameRunning && !isPaused) document.getElementById('btn-pause').click();
+  }
+});
 
 function bindTouch(id, prop) {
   const el = document.getElementById(id);
   if (!el) return;
-  const on = e => { e.preventDefault(); keys[prop] = true; el.classList.add('active'); };
-  const off = e => { e.preventDefault(); keys[prop] = false; el.classList.remove('active'); };
-  el.addEventListener('touchstart', on, { passive: false });
-  el.addEventListener('touchend', off, { passive: false });
-  el.addEventListener('mousedown', on);
-  el.addEventListener('mouseup', off);
-  el.addEventListener('mouseleave', off);
+  const on = e => {
+    if (e.cancelable) e.preventDefault();
+    if (!gameRunning || isPaused) return;
+    keys[prop] = true;
+    el.classList.add('active');
+    if (el.setPointerCapture && e.pointerId !== undefined) {
+      try { el.setPointerCapture(e.pointerId); } catch (_) {}
+    }
+  };
+  const off = e => {
+    if (e && e.cancelable) e.preventDefault();
+    keys[prop] = false;
+    el.classList.remove('active');
+  };
+  el.addEventListener('pointerdown', on);
+  el.addEventListener('pointerup', off);
+  el.addEventListener('pointercancel', off);
+  el.addEventListener('lostpointercapture', off);
+  el.addEventListener('contextmenu', e => e.preventDefault());
 }
 bindTouch('btn-left', 'left');
 bindTouch('btn-right', 'right');
@@ -922,6 +1053,24 @@ function buildWorld(route) {
     for (let z = 10; z > -route.length; z -= 36) {
       const pillar = new THREE.Mesh(new THREE.BoxGeometry(1.6, 9.2, 1.8), new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.95 }));
       pillar.position.set(12.2, 4.6, z); worldGroup.add(pillar);
+    }
+  }
+
+  if (route.environmentType === 'rural') {
+    const grassMat = new THREE.MeshStandardMaterial({ color: 0x72904c, roughness: 1 });
+    [-1,1].forEach(side => {
+      const verge = new THREE.Mesh(new THREE.PlaneGeometry(17,totalLen),grassMat);
+      verge.rotation.x=-Math.PI/2;
+      verge.position.set(side*15.8,-0.025,-totalLen/2+40);
+      verge.receiveShadow=true; worldGroup.add(verge);
+    });
+    for(let z=4;z>-route.length;z-=48){
+      [-1,1].forEach((side,index)=>{
+        worldGroup.add(createRicePaddy(side*25,z,17,39));
+        if(Math.random()<0.72) worldGroup.add(createTree(side*(9.5+Math.random()*3),z-10));
+        if(Math.random()<0.42) worldGroup.add(createVillageHouse(side*(15+Math.random()*5),z-20,Math.floor(Math.random()*8)));
+        if(Math.random()<0.2) worldGroup.add(createWarung(side*10.5,z-3));
+      });
     }
   }
 
@@ -1112,6 +1261,8 @@ document.getElementById('btn-back-menu').onclick = () => {
 const clock = new THREE.Clock();
 
 function animate() {
+  const frameNow = performance.now();
+  updateAdaptiveGraphics(frameNow);
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
 
