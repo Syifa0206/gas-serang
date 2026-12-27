@@ -4,11 +4,53 @@
 let isMuted = false;
 const AudioSys = {
   ctx: null,
+  engine: null,
+  ambience: null,
   init() {
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (AC) this.ctx = new AC();
     }
+    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+    if (this.ctx && !this.engine) this.startEngine();
+    if (this.ctx && !this.ambience) this.startAmbience();
+  },
+  startEngine() {
+    const ctx = this.ctx;
+    const osc = ctx.createOscillator();
+    const sub = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    osc.type = 'sawtooth'; sub.type = 'triangle';
+    osc.frequency.value = 72; sub.frequency.value = 36;
+    filter.type = 'lowpass'; filter.frequency.value = 260;
+    gain.gain.value = 0.0001;
+    osc.connect(filter); sub.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+    osc.start(); sub.start();
+    this.engine = { osc, sub, filter, gain };
+  },
+  startAmbience() {
+    const ctx = this.ctx;
+    const length = ctx.sampleRate * 3;
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * 0.22;
+    const src = ctx.createBufferSource(); src.buffer = buffer; src.loop = true;
+    const filter = ctx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 520;
+    const gain = ctx.createGain(); gain.gain.value = 0.018;
+    src.connect(filter); filter.connect(gain); gain.connect(ctx.destination); src.start();
+    this.ambience = { src, filter, gain };
+  },
+  updateEngine(speed, running) {
+    if (!this.ctx || !this.engine) return;
+    const e = this.engine;
+    const throttle = running ? 1 : 0;
+    const rpm = 48 + Math.max(0, speed) * 7.2;
+    e.osc.frequency.setTargetAtTime(rpm, this.ctx.currentTime, 0.08);
+    e.sub.frequency.setTargetAtTime(rpm * 0.48, this.ctx.currentTime, 0.08);
+    e.filter.frequency.setTargetAtTime(180 + rpm * 2.1, this.ctx.currentTime, 0.12);
+    e.gain.gain.setTargetAtTime(isMuted ? 0.0001 : (running ? 0.035 : 0.0001), this.ctx.currentTime, 0.16);
+    if (this.ambience) this.ambience.gain.gain.setTargetAtTime(isMuted ? 0.0001 : 0.018, this.ctx.currentTime, 0.2);
   },
   beep(freq, dur, type = 'sine', vol = 0.08) {
     if (isMuted || !this.ctx) return;
@@ -609,6 +651,20 @@ function createTrafficVehicle(isBus, isBike, color, index = 0) {
   return { mesh: g, w, l, brakeLightMat };
 }
 
+function createStreetLight(x, z, side = -1) {
+  const g = new THREE.Group();
+  const metal = new THREE.MeshStandardMaterial({ color: 0x3f4852, metalness: 0.72, roughness: 0.34 });
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.12, 6.8, 10), metal);
+  pole.position.y = 3.4; g.add(pole);
+  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 1.55, 8), metal);
+  arm.rotation.z = Math.PI / 2; arm.position.set(side * 0.68, 6.65, 0); g.add(arm);
+  const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.13, 0.22), new THREE.MeshStandardMaterial({
+    color: 0xfff7df, emissive: 0xffd28a, emissiveIntensity: 0.28, roughness: 0.3
+  }));
+  lamp.position.set(side * 1.38, 6.56, 0); g.add(lamp);
+  g.position.set(x, 0, z); return g;
+}
+
 function createRoadSign(lines, x, z) {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
@@ -727,15 +783,18 @@ document.getElementById('btn-horn').onclick = () => {
 };
 document.getElementById('btn-mute').onclick = () => {
   isMuted = !isMuted;
+  AudioSys.updateEngine(speed, gameRunning && !isPaused);
   document.getElementById('btn-mute').textContent = isMuted ? '🔇' : '🔊';
 };
 document.getElementById('btn-pause').onclick = () => {
   if (!gameRunning) return;
   isPaused = true;
+  AudioSys.updateEngine(0, false);
   document.getElementById('pause-screen').style.display = 'flex';
 };
 document.getElementById('btn-resume').onclick = () => {
   isPaused = false;
+  AudioSys.updateEngine(speed, true);
   document.getElementById('pause-screen').style.display = 'none';
 };
 document.getElementById('btn-pause-menu').onclick = () => {
@@ -875,10 +934,19 @@ function buildWorld(route) {
       const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, 15 + Math.random() * 6), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 }));
       b.position.set(side * (16 + Math.random() * 4), h / 2, z); worldGroup.add(b);
     });
-    if (Math.random() < 0.75) worldGroup.add(createTree(-8.6, z + 8));
-    if (route.hasWarung && (z === -16 || Math.random() < 0.14)) worldGroup.add(createWarung(-8.4, z));
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 7.2, 6), new THREE.MeshStandardMaterial({ color: 0x475569 }));
-    pole.position.set(-7.1, 3.6, z - 6); worldGroup.add(pole);
+    if (Math.random() < 0.62) worldGroup.add(createTree(side === 1 ? 8.6 : -8.6, z + 8));
+    if (route.hasWarung && Math.random() < 0.22) {
+      const wx = Math.random() < 0.5 ? -8.4 : 8.4;
+      worldGroup.add(createWarung(wx, z));
+    }
+    if (z % 52 === 10) worldGroup.add(createStreetLight(-7.2, z - 6, -1));
+    if (Math.random() < 0.12) {
+      const billboard = createRoadSign(
+        [Math.random() < 0.5 ? 'TOKO / WARUNG' : 'BENGKEL MOTOR', 'KABUPATEN SERANG'],
+        Math.random() < 0.5 ? -8.0 : 8.0, z - 10
+      );
+      billboard.scale.setScalar(0.55); worldGroup.add(billboard);
+    }
   }
 
   route.redLightPositions.forEach((pos, idx) => {
@@ -947,8 +1015,8 @@ function buildWorld(route) {
   for (let i = 0; i < route.trafficCount; i++) {
     const lane = TRAFFIC_CONFIG.LANES[Math.floor(Math.random() * TRAFFIC_CONFIG.LANES.length)];
     const z = -50 - Math.random() * (route.length - 90);
-    const isBus = Math.random() < 0.16;
-    const isBike = !isBus && Math.random() < 0.28;
+    const isBus = Math.random() < 0.11;
+    const isBike = !isBus && Math.random() < 0.38;
     const color = isBus ? 0xf97316 : carColors[Math.floor(Math.random() * carColors.length)];
     const veh = createTrafficVehicle(isBus, isBike, color, i);
     veh.mesh.position.set(lane, 0, z); worldGroup.add(veh.mesh);
@@ -994,6 +1062,7 @@ function startGame() {
   document.getElementById('pause-screen').style.display = 'none';
   document.getElementById('hud').style.display = 'flex';
   gameRunning = true;
+  AudioSys.updateEngine(speed, true);
 }
 
 async function finishGame() {
@@ -1041,6 +1110,7 @@ function animate() {
     score -= SCORE_CONFIG.TIME_PENALTY_PER_SEC * dt;
     if (crashCooldown > 0) crashCooldown -= dt;
 
+    AudioSys.updateEngine(speed, true);
     if (keys.gas) speed += 19 * dt;
     else if (keys.brake) speed -= 30 * dt;
     else speed -= 3.2 * dt;
@@ -1179,6 +1249,7 @@ function animate() {
     if (distance >= selectedRoute.length || score <= 0) finishGame();
   }
 
+  if (!gameRunning || isPaused) AudioSys.updateEngine(0, false);
   shakeIntensity = Math.max(0, shakeIntensity - dt * 1.9);
   const sx = (Math.random() - 0.5) * shakeIntensity;
   const sy = (Math.random() - 0.5) * shakeIntensity;

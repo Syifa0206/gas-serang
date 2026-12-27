@@ -47,13 +47,13 @@ const ROUTES = [
     startSub: 'GASs SERANG — TEROBOS MACET!',
     finishBanner: 'FINISH CIKANDE',
     length: 1450,
-    skyTop: '#5b8ec9',
-    skyBottom: '#dce3ec',
-    fogColor: 0xcbd5e1,
+    skyTop: '#d18a68',
+    skyBottom: '#e8c7a8',
+    fogColor: 0xb9a89e,
     hasTollRoad: false,
     hasWarung: true,
     redLightPositions: [340, 740, 1120],
-    trafficCount: 44
+    trafficCount: 68
   },
   {
     id: 'serang_kragilan_modern',
@@ -71,7 +71,7 @@ const ROUTES = [
     hasTollRoad: true,
     hasWarung: true,
     redLightPositions: [360, 780, 1150],
-    trafficCount: 46
+    trafficCount: 72
   },
   {
     id: 'serang_kramatwatu_anyer',
@@ -89,7 +89,7 @@ const ROUTES = [
     hasTollRoad: false,
     hasWarung: true,
     redLightPositions: [390, 840, 1260],
-    trafficCount: 40
+    trafficCount: 62
   },
   {
     id: 'jakarta_tb_simatupang',
