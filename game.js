@@ -408,6 +408,30 @@ const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerH
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
+container.appendChild(renderer.domElement);
+
+const hemiLight = new THREE.HemisphereLight(0xe6f4ff, 0x435b35, 0.82);
+scene.add(hemiLight);
+
+const sunLight = new THREE.DirectionalLight(0xfff1d6, 1.65);
+sunLight.position.set(45, 70, 35);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.width = 1024;
+sunLight.shadow.mapSize.height = 1024;
+sunLight.shadow.camera.near = 10;
+sunLight.shadow.camera.far = 220;
+sunLight.shadow.camera.left = -40;
+sunLight.shadow.camera.right = 40;
+sunLight.shadow.camera.top = 120;
+sunLight.shadow.camera.bottom = -40;
+scene.add(sunLight);
+
 const qualitySelect = document.getElementById('quality-select');
 const QUALITY_PRESETS = {
   low: { pixelRatio: 0.85, shadows: false },
@@ -434,28 +458,6 @@ if (qualitySelect) {
   qualitySelect.addEventListener('change', () => applyGraphicsQuality(qualitySelect.value, true));
 }
 applyGraphicsQuality(savedGraphics);
-renderer.outputEncoding = THREE.sRGBEncoding;
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.08;
-container.appendChild(renderer.domElement);
-
-const hemiLight = new THREE.HemisphereLight(0xe6f4ff, 0x435b35, 0.82);
-scene.add(hemiLight);
-
-const sunLight = new THREE.DirectionalLight(0xfff1d6, 1.65);
-sunLight.position.set(45, 70, 35);
-sunLight.castShadow = true;
-sunLight.shadow.mapSize.width = 1024;
-sunLight.shadow.mapSize.height = 1024;
-sunLight.shadow.camera.near = 10;
-sunLight.shadow.camera.far = 220;
-sunLight.shadow.camera.left = -40;
-sunLight.shadow.camera.right = 40;
-sunLight.shadow.camera.top = 120;
-sunLight.shadow.camera.bottom = -40;
-scene.add(sunLight);
 
 const contactShadowTex = createContactShadowTexture();
 const asphaltTex = createAsphaltTexture();
