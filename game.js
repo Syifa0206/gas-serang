@@ -395,18 +395,18 @@ scene.fog = new THREE.FogExp2(skyColor, 0.0032);
 const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 280);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.92;
+renderer.toneMappingExposure = 1.08;
 container.appendChild(renderer.domElement);
 
-const hemiLight = new THREE.HemisphereLight(0xcbd5e1, 0x1e293b, 0.55);
+const hemiLight = new THREE.HemisphereLight(0xe6f4ff, 0x435b35, 0.82);
 scene.add(hemiLight);
 
-const sunLight = new THREE.DirectionalLight(0xffedd5, 1.15);
+const sunLight = new THREE.DirectionalLight(0xfff1d6, 1.65);
 sunLight.position.set(45, 70, 35);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.width = 1024;
@@ -708,12 +708,52 @@ function createRoadSign(lines, x, z) {
 
 function createTree(x, z) {
   const g = new THREE.Group();
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 2.5, 7), new THREE.MeshStandardMaterial({ color: 0x5c4033 }));
-  trunk.position.y = 1.25; g.add(trunk);
-  const leaves = new THREE.Mesh(new THREE.DodecahedronGeometry(1.45), new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.92 }));
-  leaves.position.y = 3.2; leaves.castShadow = true; g.add(leaves);
+  const bark = new THREE.MeshStandardMaterial({ color: 0x62452f, roughness: 1 });
+  const foliage = new THREE.MeshStandardMaterial({ color: 0x285b2d, roughness: 0.96 });
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.23, 3.1, 9), bark);
+  trunk.position.y = 1.55; trunk.castShadow = true; g.add(trunk);
+  [[0,3.2,0,1.35],[-0.72,3.05,0.12,0.95],[0.68,3.45,-0.12,1.05],[0.1,4.0,0.05,0.9]].forEach(([px,py,pz,r]) => {
+    const crown = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), foliage);
+    crown.position.set(px, py, pz); crown.scale.y = 0.82; crown.castShadow = true; g.add(crown);
+  });
   g.position.set(x, 0, z);
   return g;
+}
+
+function createRicePaddy(x, z, width = 15, length = 22) {
+  const g = new THREE.Group();
+  const soil = new THREE.Mesh(new THREE.PlaneGeometry(width, length), new THREE.MeshStandardMaterial({ color: 0x806b3d, roughness: 1 }));
+  soil.rotation.x = -Math.PI / 2; soil.position.y = -0.035; g.add(soil);
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(width - 0.8, length - 0.8), new THREE.MeshStandardMaterial({ color: 0x6f9c83, roughness: 0.22, metalness: 0.12, transparent: true, opacity: 0.72 }));
+  water.rotation.x = -Math.PI / 2; water.position.y = 0.005; g.add(water);
+  const ridgeMat = new THREE.MeshStandardMaterial({ color: 0x638044, roughness: 1 });
+  [-1,1].forEach(side => {
+    const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.55,0.22,length), ridgeMat);
+    ridge.position.set(side * (width/2 - 0.15),0.08,0); g.add(ridge);
+  });
+  const cropMat = new THREE.MeshStandardMaterial({ color: 0x8cae4d, roughness: 1 });
+  for(let i=0;i<22;i++){
+    const crop = new THREE.Mesh(new THREE.ConeGeometry(0.055,0.48,4),cropMat);
+    crop.position.set((Math.random()-0.5)*(width-1.5),0.24,(Math.random()-0.5)*(length-1.5));
+    g.add(crop);
+  }
+  g.position.set(x,0,z); return g;
+}
+
+function createVillageHouse(x, z, seed = 0) {
+  const g = new THREE.Group();
+  const wallColors = [0xd8c8a8,0xc9d0c4,0xe4d9c5,0xb9c4b4];
+  const wallMat = new THREE.MeshStandardMaterial({color:wallColors[seed % wallColors.length],roughness:0.94});
+  const roofMat = new THREE.MeshStandardMaterial({color:seed%2?0x76513b:0x8a5140,roughness:0.9});
+  const walls = new THREE.Mesh(new THREE.BoxGeometry(5.2,2.65,4.5),wallMat);
+  walls.position.y=1.35; walls.castShadow=true; walls.receiveShadow=true; g.add(walls);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(3.9,1.65,4),roofMat);
+  roof.rotation.y=Math.PI/4; roof.position.y=3.45; roof.scale.z=0.82; roof.castShadow=true; g.add(roof);
+  const door = new THREE.Mesh(new THREE.BoxGeometry(0.9,1.8,0.08),new THREE.MeshStandardMaterial({color:0x60452f,roughness:0.8}));
+  door.position.set(0,0.92,2.29); g.add(door);
+  const windowMat = new THREE.MeshStandardMaterial({color:0x34505a,roughness:0.35,metalness:0.15});
+  [-1.55,1.55].forEach(px=>{const win=new THREE.Mesh(new THREE.BoxGeometry(0.85,0.75,0.08),windowMat);win.position.set(px,1.75,2.3);g.add(win);});
+  g.position.set(x,0,z); return g;
 }
 
 function createWarung(x, z) {
@@ -922,6 +962,24 @@ function buildWorld(route) {
     for (let z = 10; z > -route.length; z -= 36) {
       const pillar = new THREE.Mesh(new THREE.BoxGeometry(1.6, 9.2, 1.8), new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.95 }));
       pillar.position.set(12.2, 4.6, z); worldGroup.add(pillar);
+    }
+  }
+
+  if (route.environmentType === 'rural') {
+    const grassMat = new THREE.MeshStandardMaterial({ color: 0x72904c, roughness: 1 });
+    [-1,1].forEach(side => {
+      const verge = new THREE.Mesh(new THREE.PlaneGeometry(17,totalLen),grassMat);
+      verge.rotation.x=-Math.PI/2;
+      verge.position.set(side*15.8,-0.025,-totalLen/2+40);
+      verge.receiveShadow=true; worldGroup.add(verge);
+    });
+    for(let z=4;z>-route.length;z-=48){
+      [-1,1].forEach((side,index)=>{
+        worldGroup.add(createRicePaddy(side*25,z,17,39));
+        if(Math.random()<0.72) worldGroup.add(createTree(side*(9.5+Math.random()*3),z-10));
+        if(Math.random()<0.42) worldGroup.add(createVillageHouse(side*(15+Math.random()*5),z-20,Math.floor(Math.random()*8)));
+        if(Math.random()<0.2) worldGroup.add(createWarung(side*10.5,z-3));
+      });
     }
   }
 
