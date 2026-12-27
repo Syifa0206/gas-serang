@@ -1,0 +1,23 @@
+name: GASs Serang quality checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, feature/realistic-serang]
+
+permissions:
+  contents: read
+
+jobs:
+  smoke-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run syntax and project smoke checks
+        run: node scripts/smoke-check.mjs
