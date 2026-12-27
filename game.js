@@ -463,7 +463,8 @@ let adaptiveWindowStart = performance.now();
 let adaptivePixelRatio = Math.min(window.devicePixelRatio || 1, savedGraphics === 'auto' && /Android|iPhone|iPad/i.test(navigator.userAgent) ? 0.85 : 1.15);
 let adaptiveCooldownUntil = 0;
 function updateAdaptiveGraphics(now) {
-  if (savedGraphics !== 'auto' || now < adaptiveCooldownUntil) return;
+  if (savedGraphics !== 'auto') return;
+  if (now < adaptiveCooldownUntil) { adaptiveFrameCount = 0; adaptiveWindowStart = now; return; }
   adaptiveFrameCount++;
   const elapsed = now - adaptiveWindowStart;
   if (elapsed < 5000) return;
