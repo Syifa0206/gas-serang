@@ -38,6 +38,25 @@ const SCORE_CONFIG = {
 // 4. DAFTAR RUTE (Default: Kab. Serang)
 const ROUTES = [
   {
+    id: 'serang_teras_bendung',
+    name: 'Kab. Serang — Teras Bendung, Lebak Wangi',
+    shortName: 'TERAS BENDUNG - LEBAK WANGI',
+    startLabel: 'Teras Bendung',
+    endLabel: 'Lebak Wangi',
+    startBanner: 'START TERAS BENDUNG',
+    startSub: 'GASs SERANG — JALAN DESA',
+    finishBanner: 'FINISH LEBAK WANGI',
+    length: 1050,
+    skyTop: '#79b9e8',
+    skyBottom: '#dcebd2',
+    fogColor: 0xc7d9c1,
+    environmentType: 'rural',
+    hasTollRoad: false,
+    hasWarung: true,
+    redLightPositions: [360, 760],
+    trafficCount: 38
+  },
+  {
     id: 'serang_ciruas_cikande',
     name: 'Kab. Serang — Jl. Raya Serang (Ciruas–Cikande)',
     shortName: 'JL. RAYA SERANG - KAB. SERANG',
