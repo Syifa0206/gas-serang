@@ -931,22 +931,32 @@ function buildWorld(route) {
       const h = 10 + Math.random() * 24;
       const w = 9 + Math.random() * 6;
       const tex = buildingTextures[Math.floor(Math.random() * buildingTextures.length)];
-      const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, 15 + Math.random() * 6), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 }));
-      b.position.set(side * (16 + Math.random() * 4), h / 2, z); worldGroup.add(b);
-    });
-    if (Math.random() < 0.62) worldGroup.add(createTree(side === 1 ? 8.6 : -8.6, z + 8));
-    if (route.hasWarung && Math.random() < 0.22) {
-      const wx = Math.random() < 0.5 ? -8.4 : 8.4;
-      worldGroup.add(createWarung(wx, z));
-    }
-    if (z % 52 === 10) worldGroup.add(createStreetLight(-7.2, z - 6, -1));
-    if (Math.random() < 0.12) {
-      const billboard = createRoadSign(
-        [Math.random() < 0.5 ? 'TOKO / WARUNG' : 'BENGKEL MOTOR', 'KABUPATEN SERANG'],
-        Math.random() < 0.5 ? -8.0 : 8.0, z - 10
+      const building = new THREE.Mesh(
+        new THREE.BoxGeometry(w, h, 15 + Math.random() * 6),
+        new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 })
       );
-      billboard.scale.setScalar(0.55); worldGroup.add(billboard);
-    }
+      building.position.set(side * (16 + Math.random() * 4), h / 2, z);
+      worldGroup.add(building);
+
+      // Vegetasi berada di luar bahu jalan, pada sisi yang sama dengan bangunan.
+      if (Math.random() < 0.62) {
+        worldGroup.add(createTree(side * (8.2 + Math.random() * 1.2), z + 8));
+      }
+      if (route.hasWarung && Math.random() < 0.11) {
+        worldGroup.add(createWarung(side * 8.4, z - 5));
+      }
+      if (z % 52 === 10 && side === -1) {
+        worldGroup.add(createStreetLight(-7.2, z - 6, -1));
+      }
+      if (Math.random() < 0.06) {
+        const billboard = createRoadSign(
+          [Math.random() < 0.5 ? 'TOKO / WARUNG' : 'BENGKEL MOTOR', 'KABUPATEN SERANG'],
+          side * 8.0, z - 10
+        );
+        billboard.scale.setScalar(0.55);
+        worldGroup.add(billboard);
+      }
+    });
   }
 
   route.redLightPositions.forEach((pos, idx) => {
