@@ -12,15 +12,16 @@ const SUPABASE_CONFIG = {
   TABLE: 'leaderboard'
 };
 
-// 2. ASET 3D (.glb) OPSIONAL
-// Taruh file .glb di folder assets/, lalu ubah USE_GLB_MODELS menjadi true
+// 2. ASET 3D (.glb)
+// Model bus yang sudah tersedia diaktifkan; model lain tetap fallback prosedural
+// sampai file GLB resminya ditambahkan ke folder assets/.
 const ASSET_CONFIG = {
-  USE_GLB_MODELS: false,
+  USE_GLB_MODELS: true,
   MODELS: {
-    playerBike: 'assets/player-motor.glb',
-    car: 'assets/car.glb',
+    playerBike: null,
+    car: null,
     bus: 'assets/bus.glb',
-    npcBike: 'assets/npc-motor.glb'
+    npcBike: null
   }
 };
 
