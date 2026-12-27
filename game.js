@@ -458,6 +458,30 @@ if (qualitySelect) {
   qualitySelect.addEventListener('change', () => applyGraphicsQuality(qualitySelect.value, true));
 }
 applyGraphicsQuality(savedGraphics);
+let adaptiveFrameCount = 0;
+let adaptiveWindowStart = performance.now();
+let adaptivePixelRatio = Math.min(window.devicePixelRatio || 1, savedGraphics === 'auto' && /Android|iPhone|iPad/i.test(navigator.userAgent) ? 0.85 : 1.15);
+let adaptiveCooldownUntil = 0;
+function updateAdaptiveGraphics(now) {
+  if (savedGraphics !== 'auto' || now < adaptiveCooldownUntil) return;
+  adaptiveFrameCount++;
+  const elapsed = now - adaptiveWindowStart;
+  if (elapsed < 5000) return;
+  const fps = adaptiveFrameCount * 1000 / elapsed;
+  const isSmallDevice = window.matchMedia('(max-width: 700px)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
+  const minRatio = isSmallDevice ? 0.65 : 0.8;
+  const maxRatio = Math.min(window.devicePixelRatio || 1, isSmallDevice ? 1.0 : 1.5);
+  let nextRatio = adaptivePixelRatio;
+  if (fps < 42) nextRatio = Math.max(minRatio, adaptivePixelRatio - 0.1);
+  else if (fps > 56) nextRatio = Math.min(maxRatio, adaptivePixelRatio + 0.05);
+  if (Math.abs(nextRatio - adaptivePixelRatio) >= 0.04) {
+    adaptivePixelRatio = nextRatio;
+    renderer.setPixelRatio(adaptivePixelRatio);
+    adaptiveCooldownUntil = now + 3000;
+  }
+  adaptiveFrameCount = 0;
+  adaptiveWindowStart = now;
+}
 
 const contactShadowTex = createContactShadowTexture();
 const asphaltTex = createAsphaltTexture();
@@ -1236,6 +1260,8 @@ document.getElementById('btn-back-menu').onclick = () => {
 const clock = new THREE.Clock();
 
 function animate() {
+  const frameNow = performance.now();
+  updateAdaptiveGraphics(frameNow);
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
 
