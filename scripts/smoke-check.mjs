@@ -50,6 +50,9 @@ if (!html.includes('id="quality-select"')) fail('Graphics quality selector is mi
 if (!js.includes('function applyGraphicsQuality') || !js.includes('QUALITY_PRESETS')) fail('Adaptive graphics presets are missing');
 else pass('Adaptive graphics quality controls are wired');
 
+if (!js.includes('function updateAdaptiveGraphics') || !js.includes('adaptivePixelRatio')) fail('Automatic adaptive resolution scaling is missing');
+else pass('Automatic adaptive resolution scaling is wired');
+
 const htmlIds = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]));
 const referencedIds = new Set([...js.matchAll(/getElementById\(['"]([^'"]+)['"]\)/g)].map(m => m[1]));
 const missingIds = [...referencedIds].filter(id => !htmlIds.has(id));
