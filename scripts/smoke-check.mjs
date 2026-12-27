@@ -46,6 +46,10 @@ for (const match of html.matchAll(/(?:src|href)="(?!https?:|#)([^"]+)"/g)) {
 }
 pass('Local HTML dependencies checked');
 
+if (!html.includes('id="quality-select"')) fail('Graphics quality selector is missing from the menu');
+if (!js.includes('function applyGraphicsQuality') || !js.includes('QUALITY_PRESETS')) fail('Adaptive graphics presets are missing');
+else pass('Adaptive graphics quality controls are wired');
+
 const htmlIds = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]));
 const referencedIds = new Set([...js.matchAll(/getElementById\(['"]([^'"]+)['"]\)/g)].map(m => m[1]));
 const missingIds = [...referencedIds].filter(id => !htmlIds.has(id));
