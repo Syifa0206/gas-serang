@@ -342,3 +342,60 @@ select, input[type="text"] {
   .hud-center { grid-column: 1 / -1; order: 3; }
   .round-action { width: 58px; height: 58px; font-size: 9px; }
 }
+
+
+/* Mobile-first input reliability and safe-area layout */
+button, .dpad, .action-buttons {
+  touch-action: none;
+}
+button:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 3px solid #facc15;
+  outline-offset: 3px;
+}
+#hud {
+  padding-top: max(12px, env(safe-area-inset-top));
+  padding-right: max(14px, env(safe-area-inset-right));
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  padding-left: max(14px, env(safe-area-inset-left));
+}
+#game-container canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+.dpad-btn, .round-action, .circle-btn {
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: none;
+}
+@media (max-width: 600px) {
+  .card {
+    max-width: 520px;
+    padding: 18px;
+  }
+  .title { font-size: clamp(24px, 7vw, 30px); }
+  .hud-left { padding: 5px 9px; }
+  .hud-timer { font-size: 17px; }
+  .speed-box { padding: 7px 13px; }
+  .speed-num { font-size: 24px; }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .overlay { padding: 8px; }
+  .card { max-height: 96dvh; padding: 14px 18px; }
+  .subtitle { margin-bottom: 8px; }
+  .section-label { margin: 8px 0 4px; }
+  .motor-grid { max-height: 110px; }
+  .btn-primary { margin-top: 10px; padding: 10px; }
+  .hud-top { gap: 7px; }
+  .hud-bottom { padding-bottom: 0; }
+  .round-action { width: 52px; height: 52px; }
+  .dpad-btn { width: 31px; height: 31px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
